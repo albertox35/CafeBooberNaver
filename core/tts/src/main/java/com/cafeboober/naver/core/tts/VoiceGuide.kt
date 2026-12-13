@@ -37,9 +37,9 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) { lastLanguageStatus = "Motor TTS no disponible"; return }
-        val mx = Locale("es", "MX")
+        val mx = Locale.forLanguageTag("es-MX")
         val r = tts.setLanguage(mx).let {
-            if (it == TextToSpeech.LANG_MISSING_DATA || it == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale("es")) else it
+            if (it == TextToSpeech.LANG_MISSING_DATA || it == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.forLanguageTag("es")) else it
         }
         lastLanguageStatus = when (r) {
             TextToSpeech.LANG_MISSING_DATA, TextToSpeech.LANG_NOT_SUPPORTED -> "Instala la voz en español en Ajustes › Texto a voz"

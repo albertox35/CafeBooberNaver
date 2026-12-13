@@ -123,6 +123,10 @@ def speed_cameras(dest):
 
 
 def main():
+    # Consolas de Windows usan cp1252: sin esto, la ayuda y los nombres con acento truenan.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="CafeBooberNaver", help="carpeta destino local")
     ap.add_argument("--lat", type=float); ap.add_argument("--lon", type=float)

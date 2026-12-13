@@ -62,7 +62,10 @@ fun SetupScreen(vm: MainViewModel, requestLocation: () -> Unit) {
                 if (here == null) "Ubicación: esperando GPS…" else "Tu zona: ${zone ?: "fuera de México"} ($here)",
                 fontSize = 22.sp, color = Color.White,
             )
-            BigButton("📍 Permitir ubicación") { requestLocation() }
+            val hasLocation = androidx.core.content.ContextCompat.checkSelfPermission(
+                ctx, android.Manifest.permission.ACCESS_FINE_LOCATION,
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!hasLocation) BigButton("📍 Permitir ubicación") { requestLocation() }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !android.os.Environment.isExternalStorageManager()) {
                 OutlinedButton(onClick = {
                     ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))

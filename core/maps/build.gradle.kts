@@ -1,33 +1,68 @@
+import javax.inject.Inject
+
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 // Librerías nativas de VTM (solo ARM: armv7 + arm64 — mantiene el APK chico).
-val vtmNatives: Configuration by configurations.creating
+// Los jars "natives-<abi>" traen lib/<abi>/libvtm-jni.so; esta tarea los deja como <abi>/libvtm-jni.so
+// y AGP los empaqueta como jniLibs generados (API de variantes de AGP 9).
 val nativeAbis = listOf("armeabi-v7a", "arm64-v8a")
-val generatedJniLibs = layout.buildDirectory.dir("generated/vtmJniLibs")
+val vtmNatives = configurations.create("vtmNatives")
+
+abstract class ExtractVtmNatives : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val nativeJars: ConfigurableFileCollection
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val archives: ArchiveOperations
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun extract() {
+        val wanted = abis.get()
+        fs.sync {
+            nativeJars.forEach { jar ->
+                from(archives.zipTree(jar)) {
+                    include("**/*.so")
+                    eachFile {
+                        val parts = relativePath.segments
+                        val abiIdx = parts.indexOfFirst { it in wanted }
+                        if (abiIdx >= 0) relativePath = RelativePath(true, *parts.drop(abiIdx).toTypedArray())
+                    }
+                    includeEmptyDirs = false
+                }
+            }
+            into(outputDir)
+        }
+    }
+}
+
+val extractVtmNatives = tasks.register<ExtractVtmNatives>("extractVtmNatives") {
+    nativeJars.from(vtmNatives)
+    abis.set(nativeAbis)
+}
 
 android {
     namespace = "com.cafeboober.naver.core.maps"
     buildFeatures { compose = true }
-    sourceSets["main"].jniLibs.srcDir(generatedJniLibs)
 }
 
-val extractVtmNatives by tasks.registering(Sync::class) {
-    from(vtmNatives.map { zipTree(it) }) {
-        include("**/*.so")
-        eachFile {
-            // Los jars traen lib/<abi>/libvtm-jni.so → <abi>/libvtm-jni.so
-            val parts = relativePath.segments
-            val abiIdx = parts.indexOfFirst { it in nativeAbis }
-            if (abiIdx >= 0) relativePath = RelativePath(true, *parts.drop(abiIdx).toTypedArray())
-        }
-        includeEmptyDirs = false
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(extractVtmNatives, ExtractVtmNatives::outputDir)
     }
-    into(generatedJniLibs)
 }
-tasks.named("preBuild") { dependsOn(extractVtmNatives) }
 
 dependencies {
     api(project(":core:capability"))

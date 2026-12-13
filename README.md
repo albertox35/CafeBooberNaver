@@ -133,7 +133,10 @@ Detalles de fuentes, tiles corregidos y cómo regenerar el `.map`: [maps-data/RE
 
 ## Build
 
-Requisitos: JDK 17, Android SDK 34.
+Requisitos: JDK 17 o más nuevo (Android Studio trae su propio JBR), Android SDK 37.
+Cadena: Gradle 9.6.0 · AGP 9.5.3 (Kotlin integrado, 2.2.10) · compileSdk/targetSdk 37 · minSdk 26.
+
+Para abrirlo en Android Studio: *File → Open* y elige la carpeta raíz del repo (la que tiene `settings.gradle.kts`).
 
 ```bash
 ./gradlew assembleDebug          # → app/build/outputs/apk/debug/app-debug.apk

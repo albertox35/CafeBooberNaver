@@ -1,21 +1,22 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "com.cafeboober.naver"
-    compileSdk = 34
+    compileSdk {
+        version = release(37)
+    }
 
     defaultConfig {
         applicationId = "com.cafeboober.naver"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 37
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0"
         // Solo ARM: armv7 (equipos de 1 GB) y arm64. Sin x86 → APK más chico.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        resourceConfigurations += listOf("es", "en")
     }
 
     buildTypes {
@@ -31,9 +32,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    androidResources { localeFilters += listOf("es", "en") }
     packaging { resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/DEPENDENCIES") }
     lint { abortOnError = false }
 }

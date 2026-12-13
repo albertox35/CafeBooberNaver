@@ -180,7 +180,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveHere() {
         val p = _ui.value.fix?.pos ?: return toast("Sin GPS")
-        val name = "Favorito " + SimpleDateFormat("dd/MM HH:mm", Locale("es", "MX")).format(Date())
+        val name = "Favorito " + SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("es-MX")).format(Date())
         c.favorites.add(Waypoint(name, p)); toast("Guardado: $name")
     }
 
