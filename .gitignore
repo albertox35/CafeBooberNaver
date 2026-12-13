@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+/maps-data/downloads/
+*.rd5
+*.map
+*.poi
+*.keystore
+*.jks

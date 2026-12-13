@@ -1,0 +1,262 @@
+#
+# motonav.brf — perfil de MOTO para CafeBooberNaver
+#
+# Basado en car-fast.brf (BRouter 1.7.x, modelo cinemático). Nota: la URL
+# profiles2/car.brf ya no existe en brouter.de; car-fast.brf es el perfil de
+# auto oficial actual.
+#
+# Cambios respecto a car-fast:
+#  - surface_paving_penalty : terracería/grava/tierra casi prohibidas (avoid_unpaved=true por defecto)
+#  - width_penalty          : lookups.dat de BRouter NO incluye width/narrow; se usan
+#                             proxies de vía angosta: lanes=1, service, track, smoothness mala
+#  - turn_penalty           : el modelo cinemático frena antes de cada giro según su
+#                             ángulo (>40° fuerte, >140° casi alto total); el costo
+#                             en tiempo de esa frenada ES la penalización de giro.
+#                             Además se castigan vías con muchas curvas forzadas
+#                             (service/residential) vía costfactor.
+#  - highway_priority       : motorway > trunk > primary > secondary (velocidad + costo)
+#  - sin senderos           : footway, path, track, steps, pedestrian, cycleway, bridleway = prohibido
+#  - acceso por motorcycle= antes que motor_vehicle=
+#
+---model:btools.router.KinematicModel
+
+---context:global
+
+assign validForCars        = true
+
+assign avoid_toll          = false  # %avoid_toll% | Evitar cuotas | boolean
+assign avoid_unpaved       = true   # %avoid_unpaved% | Evitar terracería | boolean
+assign avoid_motorways     = false  # %avoid_motorways% | Evitar autopistas | boolean
+assign add_beeline         = false  # %add_beeline% | Línea recta en puntos lejanos | boolean
+assign consider_town       = false  # %consider_town% | Rodear ciudades | boolean
+
+# Modelo cinemático: moto mediana + piloto (~280 kg), aerodinámica de moto naked
+assign vmax             = 130   # %vmax% | Velocidad objetivo (km/h) | number
+assign recup_efficiency = 0
+assign totalweight      = 280
+assign f_roll           = 45    # N  (280 kg * 9.81 * 0.016)
+assign f_air            = 0.36  # 0.5 * cw*A(0.6) * rho
+assign f_recup          = 0
+assign p_standby        = 50
+
+assign turnInstructionMode = 1  # auto
+assign pass1coefficient    = 1.3
+
+---context:way   # tags de vías
+
+assign classifier_none  = 1
+assign classifier_ferry = 2
+
+assign is_avoided_toll_road and avoid_toll ( and toll=yes not toll:motorcycle=no )
+assign is_avoided_motorway  and avoid_motorways highway=motorway|motorway_link
+
+assign isresidentialorliving = or highway=residential|living_street living_street=yes
+
+# --- sin senderos ni vías no aptas ---
+assign isforbiddenway = highway=footway|path|track|steps|pedestrian|cycleway|bridleway|platform|corridor|construction|proposed|abandoned|raceway|bus_stop|busway|via_ferrata|elevator
+
+assign motoraccess_default
+       switch isforbiddenway 0
+       switch highway=motorway|motorway_link       1
+       switch highway=trunk|trunk_link             1
+       switch highway=primary|primary_link         1
+       switch highway=secondary|secondary_link     1
+       switch highway=tertiary|tertiary_link       1
+       switch highway=unclassified                 1
+       switch highway=road                         1
+       switch route=ferry                          1
+       switch isresidentialorliving                1
+       switch highway=service                      1
+       0
+
+assign motoaccess
+       switch isforbiddenway 0
+       switch motorcycle=
+              switch motor_vehicle=
+                     switch vehicle=
+                            switch access=
+                                   motoraccess_default
+                                   access=yes|permissive|designated|destination
+                            vehicle=yes|designated|destination
+                     motor_vehicle=yes|permissive|designated|destination
+              motorcycle=yes|permissive|designated|destination
+
+assign motoaccess_destination
+       switch motorcycle=
+              switch motor_vehicle=
+                     switch vehicle=
+                            access=destination
+                            vehicle=destination
+                     motor_vehicle=destination
+              motorcycle=destination
+
+assign initialclassifier = if route=ferry then classifier_ferry else classifier_none
+
+assign initialcost =
+     if      ( and highway= not route=ferry ) then 10000
+     else if ( equal initialclassifier classifier_ferry ) then 10000
+     else 0
+
+assign accessspeedlimit = if motoaccess then 999 else 0
+
+assign isbadoneway = if reversedirection=yes then ( if oneway= then junction=roundabout else oneway=yes|true|1 ) else oneway=-1
+assign onewayspeedlimit = if isbadoneway then 0 else 999
+
+assign islinktype = highway=motorway_link|trunk_link|primary_link|secondary_link|tertiary_link
+
+# --- surface_paving_penalty: terracería casi prohibida ---
+assign isunpaved = surface=unpaved|gravel|ground|dirt|grass|sand|mud|earth|fine_gravel|pebblestone|compacted|rock|clay
+assign maxspeed_surface =
+  switch or surface= surface=paved|asphalt|concrete 999
+  switch surface=paving_stones|cobblestone|sett 25        # empedrado mexicano: lento
+  switch surface=compacted ( switch avoid_unpaved 10 30 )
+  switch isunpaved ( switch avoid_unpaved 5 20 )
+  30
+
+assign maxspeed_tracktype =
+  switch tracktype= 999
+  switch tracktype=grade1 40
+  switch avoid_unpaved 3 10
+
+assign maxspeed_smoothness =
+  switch smoothness= 999
+  switch smoothness=excellent|good|intermediate 999
+  switch smoothness=bad 30
+  10   # very_bad / horrible / impassable
+
+# --- width_penalty (proxy): vías angostas ---
+assign isnarrow = or lanes=1 ( or highway=service ( and isresidentialorliving smoothness=bad|very_bad|horrible ) )
+assign maxspeed_narrow = if isnarrow then 30 else 999
+
+# --- highway_priority: motorway > trunk > primary > secondary ---
+assign maxspeed_implicit =
+  switch highway=motorway                  130
+  switch highway=motorway_link              80
+  switch highway=trunk                     110
+  switch highway=trunk_link                 70
+  switch highway=primary|primary_link       90
+  switch highway=secondary|secondary_link   75
+  switch highway=tertiary|tertiary_link     60
+  switch highway=unclassified               45
+  switch highway=road                       35
+  switch route=ferry                        10
+  switch isresidentialorliving              30
+  switch highway=service                    20
+  0
+
+assign maxspeed_explicit =
+  switch maxspeed=10 10   switch maxspeed=20 20   switch maxspeed=30 30
+  switch maxspeed=40 40   switch maxspeed=50 50   switch maxspeed=60 60
+  switch maxspeed=70 70   switch maxspeed=80 80   switch maxspeed=90 90
+  switch maxspeed=100 100 switch maxspeed=110 110 switch maxspeed=120 120
+  switch maxspeed=130 130
+  switch maxspeed=urban 50
+  switch maxspeed=rural 90
+  999
+
+assign maxspeed =
+  min onewayspeedlimit
+  min accessspeedlimit
+  min maxspeed_explicit
+  min maxspeed_implicit
+  min maxspeed_narrow
+  min maxspeed_smoothness
+  min maxspeed_surface maxspeed_tracktype
+
+assign town_penalty
+   switch consider_town
+     switch estimated_town_class=  0
+     switch estimated_town_class=1  5
+     switch estimated_town_class=2  9
+     switch estimated_town_class=3  12
+     switch estimated_town_class=4  13
+     switch estimated_town_class=5  14
+     switch estimated_town_class=6  16 99 0
+
+# Penalización extra (además del tiempo) para que las vías malas/angostas/de baja
+# jerarquía solo se usen si no hay alternativa razonable.
+assign class_penalty =
+  switch highway=motorway|motorway_link|trunk|trunk_link 0
+  switch highway=primary|primary_link   0.5
+  switch highway=secondary|secondary_link 1
+  switch highway=tertiary|tertiary_link 2
+  switch highway=unclassified 3
+  4   # residential / service / road
+
+assign unpaved_penalty = if isunpaved then ( if avoid_unpaved then 15 else 4 ) else 0
+assign narrow_penalty  = if isnarrow then 3 else 0
+
+assign costfactor =
+  if ( equal maxspeed 0 ) then 10000
+  else if is_avoided_toll_road then 10000
+  else if is_avoided_motorway then 10
+  else min 9999
+  add town_penalty
+  add class_penalty
+  add unpaved_penalty
+  narrow_penalty
+
+assign minspeed = switch highway=motorway|motorway_link|trunk 70 0
+
+# --- prioridades para instrucciones de voz ---
+assign priorityclassifier =
+  if      ( highway=motorway       ) then 30
+  else if ( highway=motorway_link  ) then 29
+  else if ( highway=trunk          ) then 28
+  else if ( highway=trunk_link     ) then 27
+  else if ( highway=primary        ) then 26
+  else if ( highway=primary_link   ) then 25
+  else if ( highway=secondary      ) then 24
+  else if ( highway=secondary_link ) then 23
+  else if ( highway=tertiary       ) then 22
+  else if ( highway=tertiary_link  ) then 21
+  else if ( highway=unclassified   ) then 20
+  else if ( isresidentialorliving  ) then 6
+  else if ( highway=service        ) then 6
+  else if ( highway=track          ) then if tracktype=grade1 then 4 else 2
+  else if ( highway=road           ) then 2
+  else 0
+
+assign isgoodoneway = if reversedirection=yes then oneway=-1
+                      else if oneway= then junction=roundabout else oneway=yes|true|1
+assign isroundabout = junction=roundabout
+assign isgoodforcars = if greater priorityclassifier 6 then true
+                  else if or isresidentialorliving highway=service then true
+                  else false
+
+assign classifiermask add          isbadoneway
+                      add multiply isgoodoneway   2
+                      add multiply isroundabout   4
+                      add multiply islinktype     8
+                      add multiply isgoodforcars 16
+                      add multiply isresidentialorliving 32
+                          multiply motoaccess_destination 64
+
+---context:node  # tags de nodos
+
+assign motoaccess
+       switch motorcycle=
+              switch motor_vehicle=
+                     switch vehicle=
+                            switch access=
+                                   not barrier=gate|bollard|lift_gate|cycle_barrier|block|kissing_gate|stile|turnstile|motorcycle_barrier
+                                   access=yes|permissive|designated|destination
+                            vehicle=yes|permissive|designated|destination
+                     motor_vehicle=yes|permissive|designated|destination
+              motorcycle=yes|permissive|designated|destination
+
+assign initialcost =
+       switch and avoid_toll barrier=toll_booth 1000000
+       switch motoaccess 0 1000000
+
+# Topes ("traffic_calming") y semáforos: frenar
+assign maxspeed =
+       if or crossing=traffic_signals highway=traffic_signals
+       then
+         switch greater way:priorityclassifier 24 5
+         switch greater way:priorityclassifier 22 3
+         switch greater way:priorityclassifier 20 1
+         0
+       else if traffic_calming= then ( if railway=level_crossing then 0 else 999 )
+       else if railway=level_crossing then 0
+       else 10

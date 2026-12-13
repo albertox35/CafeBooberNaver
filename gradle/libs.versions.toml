@@ -1,0 +1,40 @@
+[versions]
+agp = "8.4.2"
+kotlin = "1.9.24"
+composeCompiler = "1.5.14"
+composeBom = "2024.06.00"
+activityCompose = "1.9.0"
+lifecycle = "2.8.3"
+coroutines = "1.8.1"
+coreKtx = "1.13.1"
+media = "1.7.0"
+vtm = "0.25.0"
+androidsvg = "1.4"
+junit = "4.13.2"
+
+[libraries]
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-media = { module = "androidx.media:media", version.ref = "media" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-foundation = { module = "androidx.compose.foundation:foundation" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-icons = { module = "androidx.compose.material:material-icons-core" }
+compose-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-tooling = { module = "androidx.compose.ui:ui-tooling" }
+coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+vtm = { module = "org.mapsforge:vtm", version.ref = "vtm" }
+vtm-android = { module = "org.mapsforge:vtm-android", version.ref = "vtm" }
+vtm-themes = { module = "org.mapsforge:vtm-themes", version.ref = "vtm" }
+androidsvg = { module = "com.caverock:androidsvg", version.ref = "androidsvg" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
