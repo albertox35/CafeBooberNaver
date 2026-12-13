@@ -2,6 +2,7 @@ package com.cafeboober.naver.feature.speedalerts
 
 import com.cafeboober.naver.core.capability.LatLon
 import com.cafeboober.naver.core.routing.RouteResult
+import com.cafeboober.naver.core.routing.RoutingTiles
 import kotlin.math.abs
 
 data class SpeedAlertState(
@@ -51,7 +52,25 @@ class SpeedAlertEngine(private val cameras: SpeedCameraRepo, private val toleran
     companion object {
         fun limitAt(route: RouteResult, idx: Int): Int? {
             val mark = route.speedLimits.lastOrNull { it.pointIndex <= idx } ?: return null
-            return mark.kmh ?: defaultLimitMx(mark.highway)
+            if (mark.kmh != null) return mark.kmh
+            val p = route.points.getOrNull(idx)
+            val inCdmx = p != null && RoutingTiles.stateAt(p.lat, p.lon) == "Ciudad de México"
+            return if (inCdmx) defaultLimitCdmx(mark.highway) else defaultLimitMx(mark.highway)
+        }
+
+        /**
+         * Reglamento de Tránsito de la Ciudad de México, art. 9 (a falta de señalamiento):
+         * carriles centrales de acceso controlado 80, vías primarias 50, secundarias y laterales 40,
+         * tránsito calmado 30, zonas escolares/hospitales 20. Mapeo a tipos de vía de OSM:
+         * motorway/trunk = carriles centrales; *_link = laterales/accesos; primary/secondary = primarias.
+         */
+        fun defaultLimitCdmx(highway: String?): Int? = when (highway) {
+            "motorway", "trunk" -> 80
+            "motorway_link", "trunk_link" -> 40
+            "primary", "secondary" -> 50
+            "tertiary", "primary_link", "secondary_link", "tertiary_link", "unclassified", "residential" -> 40
+            "living_street", "service" -> 20
+            else -> null
         }
 
         /** Límites genéricos (Reglamento de Tránsito en Carreteras Federales / reglamentos urbanos). */
