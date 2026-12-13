@@ -45,6 +45,9 @@ class BRouterEngine(
         val rc = RoutingContext().apply {
             localFunction = brf.absolutePath
             memoryclass = memoryClassMb
+            // Sin esto BRouter deja turnInstructionMode en 0 (el "1 = auto" del perfil lo resuelve
+            // la capa de servidor, que aquí no existe) y la ruta sale sin vueltas. 9 = formato interno.
+            keyValues = hashMapOf("turnInstructionMode" to "9")
             if (startBearing != null) {
                 startDirection = startBearing
                 forceUseStartDirection = false
@@ -86,7 +89,12 @@ class BRouterEngine(
                 if (cur != lastLimit) { limits += SpeedLimitMark(i, cur.first, cur.second); lastLimit = cur }
             }
         }
-        val maneuvers = ManeuverBuilder.fromBRouterHints(BRouterBridge.voiceHints(track), cum)
+        val hints = BRouterBridge.voiceHints(track)
+        val maneuvers = if (hints.any { it.command != BRouterBridge.CMD_END }) {
+            ManeuverBuilder.fromBRouterHints(hints, cum)
+        } else {
+            ManeuverBuilder.fromGeometry(pts, cum) // respaldo si BRouter no generó indicaciones
+        }
         return RouteResult(profile, pts, cum, maneuvers, limits, track.ascend)
     }
 
